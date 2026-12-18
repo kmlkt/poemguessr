@@ -2,22 +2,26 @@
 name = "poemguessr"
 version = "0.1.0"
 edition = "2024"
+default-run = "poemguessr"
+
+[features]
+parser = ["dep:reqwest", "dep:scraper"]
+
+[[bin]]
+name = "parser"
+required-features = ["parser"]
 
 [dependencies]
 axum = "0.8.9"
 maud = {version = "0.27.0", features = ["axum"]}
 thiserror = "2.0.20"
-tokio = "1.53.1"
+tokio = { version = "1.53.1", features = ["fs", "macros", "net", "rt"] }
 tower-http = { version = "0.7.0", features = ["trace"] }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-sqlx = { version = "0.9", features = [ "runtime-tokio", "sqlite" ] }
 tracing = "0.1.44"
-scraper = "0.27.0"
-reqwest = "0.13.4"
-url = "2.5.8"
-markup5ever = "0.39.0"
-itertools = "0.15.0"
-serde = "1.0.229"
+scraper = { version = "0.27.0", optional = true }
+reqwest = { version = "0.13.4", optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 rand = "0.10.2"
 rand_chacha = "0.10.0"

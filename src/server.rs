@@ -1,34 +1,37 @@
 use std::sync::Arc;
 
+use axum::http::StatusCode;
 use axum::{
     Form, Router,
     extract::{Path, State},
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Redirect},
     routing::{get, post},
 };
-use reqwest::StatusCode;
 use serde::Deserialize;
 
 use crate::{
-    common::{AppError, AppResult},
-    poem_database::PoemDatabase,
     problem::Problem,
     ui::{AppState, answer_page, error_page, question_page},
 };
+use poemguessr::{
+    common::{AppError, AppResult},
+    poem_database::PoemDatabase,
+};
 
-impl IntoResponse for AppError {
+struct ServerError(AppError);
+impl From<AppError> for ServerError {
+    fn from(err: AppError) -> Self {
+        Self(err)
+    }
+}
+impl IntoResponse for ServerError {
     fn into_response(self) -> axum::response::Response {
-        let (status, message) = match self {
-            AppError::NotFound => (StatusCode::NOT_FOUND, "Page not found"),
-            err => {
-                tracing::error!(error = ?err, "App error");
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
-            }
-        };
-
-        let page = error_page(status.as_str(), message);
-
-        (status, page).into_response()
+        tracing::error!(error = ?self.0, "App error");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            error_page("500", "Internal server error"),
+        )
+            .into_response()
     }
 }
 
@@ -56,12 +59,14 @@ pub async fn run_server(host: &str, poem_db: PoemDatabase) -> AppResult<()> {
         .route(INDEX_URL, get(async || Redirect::to(&random_problem_url())))
         .route(
             PROBLEM_URL_TEMPLATE,
-            get(async |State(AppState { db }), Path(seed)| -> AppResult<_> {
-                Ok(question_page(
-                    Problem::from_seed(seed, &db).await?,
-                    &problem_url(seed),
-                ))
-            }),
+            get(
+                async |State(AppState { db }), Path(seed)| -> Result<_, ServerError> {
+                    Ok(question_page(
+                        Problem::from_seed(seed, &db).await?,
+                        &problem_url(seed),
+                    ))
+                },
+            ),
         )
         .route(
             PROBLEM_URL_TEMPLATE,
@@ -69,19 +74,13 @@ pub async fn run_server(host: &str, poem_db: PoemDatabase) -> AppResult<()> {
                 async |State(AppState { db }),
                        Path(seed),
                        Form(AnswerForm { author })|
-                       -> AppResult<_> {
+                       -> Result<_, ServerError> {
                     let problem = Problem::from_seed(seed, &db).await?;
-                    let comment = problem.check_answer(&author);
-                    Ok(answer_page(
-                        problem,
-                        &author,
-                        comment,
-                        &random_problem_url(),
-                    ))
+
+                    Ok(answer_page(problem, &author, &random_problem_url()))
                 },
             ),
         )
-        //.route(PROBLEM_URL_TEMPLATE, post(check_answer_and_redirect))
         .with_state(state)
         .layer(tower_http::trace::TraceLayer::new_for_http());
 

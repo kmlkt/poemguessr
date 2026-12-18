@@ -1,16 +1,8 @@
 use std::sync::Arc;
 
-use axum::{
-    Form,
-    extract::{Path, State},
-};
+use crate::problem::Problem;
 use maud::{Markup, html};
-
-use crate::{
-    common::AppResult,
-    poem_database::PoemDatabase,
-    problem::{self, Problem, SolutionComment},
-};
+use poemguessr::poem_database::PoemDatabase;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -33,34 +25,10 @@ pub fn question_page(problem: Problem, answer_submit_url: &str) -> Markup {
                 }
             }
         }
-        // @match answer.author {
-        //     None => {
-        //     },
-        //     Some(answer_author) => {
-        //         @for author in problem.authors {
-        //             @let color = if author == answer_author {"red"}
-        //                 else if author == problem.right_author {"green"}
-        //                 else {"black"};
-        //             form {
-        //                 button type="button" style=(format!("color: {color}")) {
-        //                     (author)
-        //                 }
-        //             }
-        //         }
-        //         a href="/" {
-        //             "Продолжить"
-        //         }
-        //     },
-        // }
     }
 }
 
-pub fn answer_page(
-    problem: Problem,
-    user_answer: &str,
-    comment: SolutionComment,
-    next_problem_url: &str,
-) -> Markup {
+pub fn answer_page(problem: Problem, user_answer: &str, next_problem_url: &str) -> Markup {
     html! {
         p {
             @for line in problem.poem {
@@ -69,7 +37,7 @@ pub fn answer_page(
             }
         }
         @for author in problem.authors {
-            @let color =if author == comment.right_author {"green"}
+            @let color =if author == problem.right_author {"green"}
                 else if author == user_answer {"red"}
                 else {"black"};
             form {

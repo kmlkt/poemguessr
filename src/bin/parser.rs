@@ -1,35 +1,18 @@
-use markup5ever::interface::tree_builder::TreeSink;
-use std::{collections::HashMap, env, fs::File, result, str::FromStr, time::Duration};
-
-use axum::http::HeaderValue;
-use scraper::{ElementRef, Html};
-
-use crate::{
+use poemguessr::{
     common::{AppError, AppResult},
-    poem_database::{PoemDatabase, load_poem_db, save_poem, save_poem_db},
+    poem_database::{load_poem_db, save_poem, save_poem_db},
 };
+use std::time::Duration;
 
 async fn fetch_html(client: &reqwest::Client, url: &str) -> AppResult<String> {
-    let mut request = reqwest::Request::new(reqwest::Method::GET, reqwest::Url::parse(url)?);
-    request
-        .headers_mut()
-        .append("User-Agent", HeaderValue::from_static("Poemguessr"));
-    request.timeout_mut().replace(Duration::from_millis(1000));
-    Ok(client.execute(request).await?.text().await?)
-}
-
-fn parse_list(html: &str) -> AppResult<Vec<String>> {
-    let document = scraper::Html::parse_document(html);
-    let list = document
-        .select(&scraper::Selector::parse(".mw-parser-output")?)
-        .next()
-        .ok_or(AppError::NotFound)?;
-    let link_selector = &scraper::Selector::parse("li>a")?;
-    let links = list.select(link_selector);
-    Ok(links
-        .filter(|x| !x.value().attr("class").unwrap_or("").contains("external"))
-        .map(|x| x.attr("href").unwrap_or("").into())
-        .collect())
+    Ok(client
+        .get(url)
+        .header(reqwest::header::USER_AGENT, "Poemguessr")
+        .timeout(Duration::from_secs(1))
+        .send()
+        .await?
+        .text()
+        .await?)
 }
 
 struct Poem {
@@ -44,7 +27,7 @@ impl Poem {
         for part_id in 1..100 {
             match PoemPart::fetch(client, id, part_id).await {
                 Ok(part) => {
-                    if (part_id == 1 && part.text.len() == 0) || !part.next_exists {
+                    if (part_id == 1 && part.text.is_empty()) || !part.next_exists {
                         parts.push(part);
                         break;
                     } else {
@@ -146,8 +129,9 @@ impl PoemPart {
     }
 }
 
-pub async fn parse_everything() -> AppResult<()> {
-    let mut poem_db: PoemDatabase = load_poem_db().await?;
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> AppResult<()> {
+    let mut poem_db = load_poem_db().await?;
 
     let client = reqwest::Client::new();
     for poem_id in 1694..10000 {
@@ -161,17 +145,11 @@ pub async fn parse_everything() -> AppResult<()> {
                     println!("{title:?}");
                     println!("{author:?}");
                 }
-                if text.len() == 0 {
+                if text.is_empty() {
                     continue;
                 }
 
-                if !poem_db.contains_key(&author) {
-                    poem_db.insert(author.clone(), vec![]);
-                }
-                poem_db
-                    .get_mut(&author)
-                    .unwrap()
-                    .push((poem_id, title.clone()));
+                poem_db.entry(author).or_default().push((poem_id, title));
                 save_poem(poem_id, &text).await?;
             }
             Err(err) => println!("{err:?}"),

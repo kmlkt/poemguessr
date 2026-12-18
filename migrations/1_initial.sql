@@ -1,1 +1,0 @@
-CREATE TABLE author (id INT PRIMARY KEY, name TEXT NOT NULL);

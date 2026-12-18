@@ -1,6 +1,6 @@
 use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 
-use crate::{
+use poemguessr::{
     common::AppResult,
     poem_database::{PoemDatabase, get_poem_part, get_poem_parts_count},
 };
@@ -98,16 +98,9 @@ fn cut_poem_part(rng: &mut impl rand::Rng, poem_part: Vec<String>) -> Vec<String
 }
 
 pub struct Problem {
-    poem_id: i32,
-    right_author: &'static str,
+    pub right_author: &'static str,
     pub poem: Vec<String>,
     pub authors: Vec<&'static str>,
-}
-
-pub struct SolutionComment {
-    pub poem_id: i32,
-    pub right: bool,
-    pub right_author: &'static str,
 }
 
 impl Problem {
@@ -131,18 +124,9 @@ impl Problem {
         authors.sort();
 
         Ok(Problem {
-            poem_id,
             right_author: author,
             poem: poem_part_cutted,
-            authors: authors,
+            authors,
         })
-    }
-
-    pub fn check_answer(&self, author: &str) -> SolutionComment {
-        SolutionComment {
-            poem_id: self.poem_id,
-            right: author == self.right_author,
-            right_author: self.right_author,
-        }
     }
 }

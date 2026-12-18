@@ -16,7 +16,7 @@ pub async fn save_poem_db(poem_db: &PoemDatabase) -> AppResult<()> {
 }
 
 fn poem_part_path(id: i32, part_id: i32) -> String {
-    return format!("poem_db/{id}/{part_id}");
+    format!("poem_db/{id}/{part_id}")
 }
 
 pub async fn save_poem(id: i32, text: &[Vec<String>]) -> AppResult<()> {
