@@ -1,2 +1,5 @@
 /target
 *.db
+
+/poem_db/
+/poem_db.json
