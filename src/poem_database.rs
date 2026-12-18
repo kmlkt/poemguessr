@@ -11,7 +11,9 @@ pub async fn load_poem_db() -> AppResult<PoemDatabase> {
 }
 
 pub async fn save_poem_db(poem_db: &PoemDatabase) -> AppResult<()> {
-    tokio::fs::write("poem_db.json", serde_json::to_string(poem_db).unwrap()).await?;
+    let tmp = format!("poem_db.json.{}.tmp", std::process::id());
+    tokio::fs::write(&tmp, serde_json::to_vec(poem_db)?).await?;
+    tokio::fs::rename(tmp, "poem_db.json").await?;
     Ok(())
 }
 
