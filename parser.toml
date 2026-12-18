@@ -1,0 +1,6 @@
+start_id = 1
+end_id = 10000 # включительно
+
+[blacklist]
+authors = []
+poems = [10, 459, 1566] # исключены в robots.txt iLibrary

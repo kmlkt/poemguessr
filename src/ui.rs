@@ -1,67 +1,42 @@
-use std::sync::Arc;
-
 use crate::problem::Problem;
 use maud::{Markup, html};
-use poemguessr::poem_database::PoemDatabase;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
-#[derive(Clone)]
-pub struct AppState {
-    pub db: Arc<PoemDatabase>,
-}
-
-pub fn question_page(problem: Problem, answer_submit_url: &str) -> Markup {
+pub fn page(q: Problem<'_>, answer: Option<&str>) -> Markup {
+    let poem = q.poem;
+    let start = q.excerpt.start;
+    let first = poem.stanzas.partition_point(|s| s.lines.end <= start);
     html! {
-        p {
-            @for line in problem.poem {
-                (line)
-                br;
+        @for s in poem.stanzas[first..].iter().take_while(|s| s.lines.start < q.excerpt.end) {
+            @let lines = start.max(s.lines.start)..q.excerpt.end.min(s.lines.end);
+            p {
+                @for line in &poem.lines[lines] { (line) br; }
             }
         }
-        @for author in problem.authors {
-            form action=(answer_submit_url) method="post" {
-                input type="text" name="author" value=(author) hidden;
-                button type="submit" {
-                    (author)
+        form method="post" {
+            @for author in q.choices {
+                @let style = match answer {
+                    Some(_) if author == q.answer => "color:green",
+                    Some(a) if a == author => "color:red",
+                    _ => "",
+                };
+                div {
+                    button name="author" value=(author) style=(style) disabled[answer.is_some()] {
+                        (author)
+                    }
                 }
             }
         }
-    }
-}
-
-pub fn answer_page(problem: Problem, user_answer: &str, next_problem_url: &str) -> Markup {
-    html! {
-        p {
-            @for line in problem.poem {
-                (line)
-                br;
-            }
-        }
-        @for author in problem.authors {
-            @let color =if author == problem.right_author {"green"}
-                else if author == user_answer {"red"}
-                else {"black"};
-            form {
-                button type="button" style=(format!("color: {color}")) {
-                    (author)
+        @if answer.is_some() {
+            @let url = poem.urls[poem.stanzas[first].page].split('#').next().unwrap();
+            @let line = utf8_percent_encode(poem.lines[start].trim(), NON_ALPHANUMERIC);
+            p {
+                (q.answer) " — " (poem.title) " "
+                a href={(url) "#:~:text=" (line)} target="_blank" rel="noopener noreferrer" {
+                    "Читать полностью"
                 }
             }
-        }
-        a href=(next_problem_url) {
-            "Продолжить"
-        }
-    }
-}
-
-pub fn error_page(status: &str, comment: &str) -> Markup {
-    maud::html! {
-        html {
-            head {
-                title { (status) }
-            }
-            body {
-                h1 { (status) }
-                p { (comment) }
-            }
+            a href="/" { "Продолжить" }
         }
     }
 }
