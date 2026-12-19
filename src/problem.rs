@@ -21,12 +21,6 @@ impl Game {
                 .copied()
                 .unwrap_or(config.default_weight);
             if weight > 0 {
-                eprintln!("{}", a.name);
-                if a.name == "Гомер" {
-                    for line in a.poems[0].lines.clone()[..100].iter() {
-                        eprintln!("{}", line);
-                    }
-                }
                 authors.push((a, weight.into()));
             }
         }

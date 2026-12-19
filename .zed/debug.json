@@ -15,4 +15,16 @@
     "request": "launch",
     "adapter": "CodeLLDB",
   },
+  {
+    "label": "Build & Debug Parser",
+    "build": {
+      "command": "cargo",
+      "args": ["build", "--features", "parser", "--bin", "parser"],
+    },
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "program": "$ZED_WORKTREE_ROOT/target/debug/parser.exe",
+    "sourceLanguages": ["rust"],
+    "request": "launch",
+    "adapter": "CodeLLDB",
+  },
 ]

@@ -1,5 +1,5 @@
-start_id = 1
-end_id = 10000 # включительно
+start_id = 5354
+end_id = 5356 # включительно
 
 [blacklist]
 authors = []

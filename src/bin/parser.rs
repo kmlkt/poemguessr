@@ -67,7 +67,8 @@ async fn fetch_poem(
             });
         }
         if !part.next_exists {
-            return Ok(Some((author, poem)));
+            poem.normalize();
+            return Ok((!poem.lines.is_empty()).then_some((author, poem)));
         }
     }
 }
@@ -97,8 +98,10 @@ async fn main() -> AppResult<()> {
     db.authors.retain(|a| !blacklist.authors.contains(&a.name));
     let blocked: HashSet<_> = blacklist.poems.iter().map(|&id| url(id, 1)).collect();
     db.authors.retain_mut(|a| {
-        a.poems
-            .retain(|p| p.urls.first().is_some_and(|u| !blocked.contains(u)));
+        a.poems.retain_mut(|p| {
+            p.normalize();
+            !p.lines.is_empty() && p.urls.first().is_some_and(|u| !blocked.contains(u))
+        });
         !a.poems.is_empty()
     });
     let existing: HashSet<_> = db
@@ -210,6 +213,27 @@ mod tests {
         assert_eq!(part.title.as_deref(), Some("Название"));
         assert_eq!(part.text, [["Строка один"], ["Вторая"]]);
         assert!(part.next_exists);
+    }
+
+    #[test]
+    fn strips_line_numbers_and_keeps_digits_inside_verse() {
+        let part = PoemPart::parse(
+            r#"<div id="text"><div id="pmt1"><z>
+                <v>  <sup>12</sup>&nbsp;Первая строка</v>
+                <v>13Вторая строка</v>
+                <v>В 1825 году</v>
+                <v>14 </v>
+            </z></div></div>"#,
+        );
+        let mut poem = Poem {
+            lines: part.text.into_iter().flatten().collect(),
+            ..Poem::default()
+        };
+        poem.normalize();
+        assert_eq!(
+            poem.lines,
+            ["Первая строка", "Вторая строка", "В 1825 году", ""]
+        );
     }
 
     #[test]
