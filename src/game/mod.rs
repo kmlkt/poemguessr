@@ -1,11 +1,16 @@
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+mod excerpt;
+mod question;
+
 use poemguessr::{common::AppResult, poem_database::*};
-use rand::{RngExt, seq::IndexedRandom};
+use question::Question;
+use rand::seq::IndexedRandom;
 use serde::Deserialize;
 use std::{
     collections::{HashMap, HashSet},
     ops::Range,
 };
+
+const CHOICE_COUNT: usize = 4;
 
 #[derive(Deserialize)]
 pub struct Config {
@@ -16,40 +21,6 @@ pub struct Config {
 struct AuthorConfig {
     id: u8,
     weight: u32,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct Question {
-    source: Source,
-    poem_id: u16,
-    authors: [u8; 4],
-    start: u16,
-    len: u8,
-}
-
-impl Question {
-    pub fn encode(&self) -> String {
-        let [p, q] = self.poem_id.to_be_bytes();
-        let [a, b, c, d] = self.authors;
-        let [s, t] = self.start.to_be_bytes();
-        URL_SAFE_NO_PAD.encode([self.source as u8, p, q, a, b, c, d, s, t, self.len])
-    }
-
-    fn decode(code: &str) -> Option<Self> {
-        if code.len() != 14 {
-            return None;
-        }
-        let mut bytes = [0; 10];
-        URL_SAFE_NO_PAD.decode_slice(code, &mut bytes).ok()?;
-        let [source, p, q, a, b, c, d, s, t, len] = bytes;
-        Some(Self {
-            source: Source::try_from(source).ok()?,
-            poem_id: u16::from_be_bytes([p, q]),
-            authors: [a, b, c, d],
-            start: u16::from_be_bytes([s, t]),
-            len,
-        })
-    }
 }
 
 pub struct Game {
@@ -98,13 +69,23 @@ impl Game {
         })
     }
 
-    pub fn generate(&self) -> Option<Question> {
-        let mut rng = rand::rng();
-        let mut authors = [0; 4];
+    fn author(&self, id: u8) -> Option<&Author> {
+        let &index = self.authors.get(&id)?;
+        Some(&self.db.authors[index])
+    }
+
+    fn poem(&self, source: Source, id: u16) -> Option<(&Author, &Poem)> {
+        let &(i, j) = self.poems.get(&(source, id))?;
+        let author = &self.db.authors[i];
+        Some((author, &author.poems[j]))
+    }
+
+    fn choose_authors(&self, rng: &mut impl rand::Rng) -> Option<[u8; CHOICE_COUNT]> {
+        let mut authors = [0; CHOICE_COUNT];
         for i in 0..authors.len() {
             let &(id, _) = self
                 .weights
-                .choose_weighted(&mut rng, |(id, weight)| {
+                .choose_weighted(rng, |(id, weight)| {
                     if authors[..i].contains(id) {
                         0
                     } else {
@@ -114,9 +95,15 @@ impl Game {
                 .ok()?;
             authors[i] = id;
         }
-        let author = &self.db.authors[self.authors[&authors[0]]];
+        Some(authors)
+    }
+
+    pub fn generate(&self) -> Option<Question> {
+        let mut rng = rand::rng();
+        let mut authors = self.choose_authors(&mut rng)?;
+        let author = self.author(authors[0])?;
         let poem = author.poems.choose(&mut rng)?;
-        let lines = excerpt(poem, &mut rng);
+        let lines = excerpt::pick(poem, &mut rng);
         authors.sort_unstable();
         Some(Question {
             source: poem.source,
@@ -129,20 +116,19 @@ impl Game {
 
     pub fn resolve(&self, code: &str) -> Option<Problem<'_>> {
         let q = Question::decode(code)?;
-        let &(i, j) = self.poems.get(&(q.source, q.poem_id))?;
-        let author = &self.db.authors[i];
-        let poem = &author.poems[j];
+        let (author, poem) = self.poem(q.source, q.poem_id)?;
         let start = usize::from(q.start);
-        let end = start + usize::from(q.len);
-        if !(1..=12).contains(&q.len)
+        let len = usize::from(q.len);
+        let end = start + len;
+        if !(1..=excerpt::MAX_LINES).contains(&len)
             || end > poem.lines.len()
             || !q.authors.is_sorted_by(|a, b| a < b)
         {
             return None;
         }
-        let mut choices = [""; 4];
+        let mut choices = [""; CHOICE_COUNT];
         for (choice, id) in choices.iter_mut().zip(q.authors) {
-            *choice = &self.db.authors[*self.authors.get(&id)?].name;
+            *choice = &self.author(id)?.name;
         }
         let answer = author.name.as_str();
         if !choices.contains(&answer) {
@@ -158,29 +144,12 @@ impl Game {
     }
 }
 
-fn excerpt(poem: &Poem, rng: &mut impl rand::Rng) -> Range<usize> {
-    let stanzas = &poem.stanzas;
-    let i = rng.random_range(0..stanzas.len());
-    let mut lines = stanzas[i].lines.clone();
-    for s in stanzas[i + 1..].iter().chain(stanzas[..i].iter().rev()) {
-        if lines.len() >= 4 {
-            break;
-        }
-        lines.start = lines.start.min(s.lines.start);
-        lines.end = lines.end.max(s.lines.end);
-    }
-    if lines.len() <= 12 {
-        return lines;
-    }
-    let start = rng.random_range(lines.start..=lines.end - 12);
-    start..start + 12
-}
-
 pub struct Problem<'a> {
     pub answer: &'a str,
-    pub choices: [&'a str; 4],
+    pub choices: [&'a str; CHOICE_COUNT],
     pub poem: &'a Poem,
     pub excerpt: Range<usize>,
 }
+
 #[cfg(test)]
 mod tests;

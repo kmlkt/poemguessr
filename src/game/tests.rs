@@ -19,10 +19,10 @@ fn poem(sizes: &[usize]) -> Poem {
 #[test]
 fn handles_short_long_and_adjacent_stanzas() {
     let mut rng = rand::rng();
-    assert_eq!(excerpt(&poem(&[2]), &mut rng), 0..2);
+    assert_eq!(excerpt::pick(&poem(&[2]), &mut rng), 0..2);
     for _ in 0..50 {
-        assert_eq!(excerpt(&poem(&[2, 2]), &mut rng), 0..4);
-        let r = excerpt(&poem(&[30]), &mut rng);
+        assert_eq!(excerpt::pick(&poem(&[2, 2]), &mut rng), 0..4);
+        let r = excerpt::pick(&poem(&[30]), &mut rng);
         assert_eq!(r.len(), 12);
         assert!(r.end <= 30);
     }
@@ -48,16 +48,17 @@ fn database() -> PoemDatabase {
 }
 
 #[test]
-fn question_wire_format() {
-    let question = Question {
-        source: Source::ILibrary,
-        poem_id: 983,
-        authors: [0, 1, 2, 3],
-        start: 12,
-        len: 4,
-    };
-    assert_eq!(question.encode(), "aQPXAAECAwAMBA");
-    assert_eq!(Question::decode(&question.encode()), Some(question));
+fn generated_short_excerpt_resolves() {
+    let mut db = database();
+    for author in &mut db.authors {
+        let id = author.poems[0].id;
+        author.poems[0] = Poem { id, ..poem(&[2]) };
+    }
+    let game = Game::new(db, config()).unwrap();
+    let question = game.generate().unwrap();
+    let problem = game.resolve(&question.encode()).unwrap();
+    assert_eq!(problem.excerpt, 0..2);
+    assert!(problem.choices.contains(&problem.answer));
 }
 
 #[test]

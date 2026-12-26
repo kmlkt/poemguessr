@@ -1,4 +1,4 @@
-use crate::{problem::Game, ui};
+use crate::{game::Game, ui};
 use axum::{
     Form, Router,
     extract::{Path, State},
@@ -26,7 +26,13 @@ fn page(game: &Game, code: &str, answer: Option<&str>) -> Result<maud::Markup, S
 }
 
 pub async fn run_server(host: &str, game: Game) -> AppResult<()> {
-    let app = Router::new()
+    let listener = tokio::net::TcpListener::bind(host).await?;
+    axum::serve(listener, router(game)).await?;
+    Ok(())
+}
+
+fn router(game: Game) -> Router {
+    Router::new()
         .route(
             "/",
             get(async |State(game): State<Arc<Game>>| {
@@ -75,7 +81,5 @@ pub async fn run_server(host: &str, game: Game) -> AppResult<()> {
             ),
         )
         .with_state(Arc::new(game))
-        .layer(tower_http::trace::TraceLayer::new_for_http());
-    axum::serve(tokio::net::TcpListener::bind(host).await?, app).await?;
-    Ok(())
+        .layer(tower_http::trace::TraceLayer::new_for_http())
 }

@@ -1,4 +1,4 @@
-use crate::problem::Problem;
+use crate::game::Problem;
 use encre_css::{Config, Preflight};
 use maud::{DOCTYPE, Markup, html};
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
