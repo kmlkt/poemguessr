@@ -11,5 +11,6 @@ async fn main() -> AppResult<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
     let db = PoemDatabase::load(DB)?;
     let config = toml::from_str(&fs::read_to_string("game.toml")?)?;
-    server::run_server(&env::var("HOST")?, problem::Game::new(db, config)).await
+    let game = problem::Game::new(db, config)?;
+    server::run_server(&env::var("HOST")?, game).await
 }

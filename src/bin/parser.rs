@@ -13,26 +13,30 @@ macro_rules! selector {
 
 #[derive(Deserialize)]
 struct Config {
-    start_id: u32,
-    end_id: u32,
+    start_id: u16,
+    end_id: u16,
     blacklist: Blacklist,
 }
 #[derive(Deserialize)]
 struct Blacklist {
     authors: HashSet<String>,
-    poems: HashSet<u32>,
+    poems: HashSet<u16>,
 }
 
-fn url(id: u32, page: usize) -> String {
+fn url(id: u16, page: usize) -> String {
     format!("https://ilibrary.ru/text/{id}/p.{page}/index.html")
 }
 
 async fn fetch_poem(
     client: &Client,
-    id: u32,
+    id: u16,
     blocked: &Blacklist,
 ) -> AppResult<Option<(String, Poem)>> {
-    let mut poem = Poem::default();
+    let mut poem = Poem {
+        source: Source::ILibrary,
+        id,
+        ..Poem::default()
+    };
     let mut author = String::new();
     loop {
         let page = poem.urls.len();
@@ -101,11 +105,13 @@ async fn main() -> AppResult<()> {
         _ => return Err("Usage: parser [--force]".into()),
     };
     db.authors.retain(|a| !blacklist.authors.contains(&a.name));
-    let blocked: HashSet<_> = blacklist.poems.iter().map(|&id| url(id, 1)).collect();
+
     db.authors.retain_mut(|a| {
         a.poems.retain_mut(|p| {
             p.normalize();
-            !p.lines.is_empty() && p.urls.first().is_some_and(|u| !blocked.contains(u))
+            !p.lines.is_empty()
+                && !p.urls.is_empty()
+                && !(p.source == Source::ILibrary && blacklist.poems.contains(&p.id))
         });
         !a.poems.is_empty()
     });
@@ -113,7 +119,7 @@ async fn main() -> AppResult<()> {
         .authors
         .iter()
         .flat_map(|a| &a.poems)
-        .map(|p| p.urls[0].clone())
+        .map(|p| (p.source, p.id))
         .collect();
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -126,7 +132,7 @@ async fn main() -> AppResult<()> {
             eprintln!("ID {id}/{end_id}");
             save_db(&db)?
         }
-        if blacklist.poems.contains(&id) || existing.contains(&url(id, 1)) {
+        if blacklist.poems.contains(&id) || existing.contains(&(Source::ILibrary, id)) {
             continue;
         }
         match fetch_poem(&client, id, &blacklist).await {

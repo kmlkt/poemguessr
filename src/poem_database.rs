@@ -14,9 +14,29 @@ pub struct Author {
     pub poems: Vec<Poem>,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum Source {
+    #[default]
+    #[serde(rename = "i")]
+    ILibrary = b'i',
+}
+
+impl TryFrom<u8> for Source {
+    type Error = ();
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            b'i' => Ok(Self::ILibrary),
+            _ => Err(()),
+        }
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Poem {
+    pub source: Source,
+    pub id: u16,
     pub title: String,
     pub lines: Vec<String>,
     pub stanzas: Vec<Stanza>,

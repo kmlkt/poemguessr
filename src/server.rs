@@ -3,7 +3,7 @@ use axum::{
     Form, Router,
     extract::{Path, State},
     http::{
-        Uri,
+        StatusCode, Uri,
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
     response::Redirect,
@@ -20,11 +20,20 @@ struct Answer {
     author: String,
 }
 
+fn page(game: &Game, code: &str, answer: Option<&str>) -> Result<maud::Markup, StatusCode> {
+    let problem = game.resolve(code).ok_or(StatusCode::NOT_FOUND)?;
+    Ok(ui::page(problem, answer))
+}
+
 pub async fn run_server(host: &str, game: Game) -> AppResult<()> {
     let app = Router::new()
         .route(
             "/",
-            get(async || Redirect::to(&format!("/{}", rand::random::<u64>()))),
+            get(async |State(game): State<Arc<Game>>| {
+                game.generate()
+                    .map(|question| Redirect::to(&format!("/{}", question.encode())))
+                    .ok_or(StatusCode::SERVICE_UNAVAILABLE)
+            }),
         )
         .route(
             "/style.css",
@@ -56,17 +65,17 @@ pub async fn run_server(host: &str, game: Game) -> AppResult<()> {
             }),
         )
         .route(
-            "/{seed}",
+            "/{code}",
             get(
-                async |State(game): State<Arc<Game>>, Path(seed): Path<u64>| {
-                    ui::page(game.question(seed), None)
+                async |State(game): State<Arc<Game>>, Path(code): Path<String>| {
+                    page(&game, &code, None)
                 },
             )
             .post(
                 async |State(game): State<Arc<Game>>,
-                       Path(seed): Path<u64>,
+                       Path(code): Path<String>,
                        Form(answer): Form<Answer>| {
-                    ui::page(game.question(seed), Some(&answer.author))
+                    page(&game, &code, Some(&answer.author))
                 },
             ),
         )

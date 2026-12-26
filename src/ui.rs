@@ -53,7 +53,7 @@ pub fn page(q: Problem<'_>, answer: Option<&str>) -> Markup {
                 link rel="stylesheet" href={"/style.css?" (CSS_QUERY.as_str())};
             }
             body class="bg-paper text-ink text-[24px] leading-[29px] [overflow-wrap:anywhere]" {
-                main class="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-[5px] px-5 pt-3 pb-7" {
+                main class="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-[5px] px-5 pt-3" {
                     (excerpt(&q, answer.is_some()))
                     (choices(&q, answer))
                 }
@@ -76,7 +76,7 @@ fn excerpt(q: &Problem<'_>, answered: bool) -> Markup {
                     }
                 }
             }
-            footer class="min-h-[58px]" {
+            footer {
                 @if answered {
                     (source(q, first))
                 }
@@ -106,7 +106,7 @@ fn source(q: &Problem<'_>, first: usize) -> Markup {
 fn choices(q: &Problem<'_>, answer: Option<&str>) -> Markup {
     const CONTROL: &str = "flex w-full min-h-[40px] items-center justify-center rounded-[10px] px-2 pb-px text-center";
     html! {
-        form method="post" aria-label="Угадайте автора стихотворения" class="mt-auto flex flex-col gap-3 sticky bottom-7 bg-paper" {
+        form method="post" aria-label="Угадайте автора стихотворения" class="mt-auto flex flex-col gap-3 sticky bottom-0 pb-7 bg-paper" {
             @for author in q.choices {
                 @let selected = answer == Some(author);
                 @let correct = answer.is_some() && author == q.answer;
