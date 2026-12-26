@@ -61,6 +61,20 @@ fn source_is_on_first_displayed_page_only_after_answer() {
         )
         .into_string()
     };
-    assert!(!render(None).contains("example.org"));
-    assert!(render(Some("A")).contains("https://example.org/b#:~:text=line%201"));
+    let question = render(None);
+    assert!(!question.contains("example.org"));
+    assert!(!question.contains("Ещё стих"));
+    assert_eq!(question.matches("bg-choice").count(), 4);
+
+    let correct = render(Some("A"));
+    assert!(correct.contains("https://example.org/b#:~:text=line%201"));
+    assert!(correct.contains("Ещё стих"));
+    assert_eq!(correct.matches("bg-correct").count(), 1);
+    assert!(!correct.contains("bg-wrong"));
+
+    let wrong = render(Some("B"));
+    assert_eq!(wrong.matches("bg-wrong").count(), 1);
+    assert_eq!(wrong.matches("bg-correct").count(), 1);
+    assert_eq!(wrong.matches("bg-choice").count(), 2);
+    assert_eq!(wrong.matches(" disabled ").count(), 4);
 }

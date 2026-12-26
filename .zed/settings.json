@@ -1,4 +1,7 @@
 {
+  "terminal": {
+    "detect_venv": "off"
+  },
   "lsp": {
     "rust-analyzer": {
       "initialization_options": {
