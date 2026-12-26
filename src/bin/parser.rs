@@ -57,15 +57,20 @@ async fn fetch_poem(
             author = name;
             poem.title = part.title.unwrap_or_else(|| "***".into());
         }
-        poem.urls.push(link);
         for stanza in part.text {
             let start = poem.lines.len();
-            poem.lines.extend(stanza);
+            for line in stanza {
+                if line.contains('\n') {
+                    eprintln!("Multiline verse: {link}: {line:?}");
+                }
+                poem.lines.push(line);
+            }
             poem.stanzas.push(Stanza {
                 lines: start..poem.lines.len(),
                 page,
             });
         }
+        poem.urls.push(link);
         if !part.next_exists {
             poem.normalize();
             return Ok((!poem.lines.is_empty()).then_some((author, poem)));
@@ -172,8 +177,13 @@ impl PoemPart {
             .map(|stanza| {
                 stanza
                     .select(selector!("v"))
-                    .map(|line| line.text().collect::<String>())
-                    .filter(|line| !line.trim().is_empty())
+                    .filter(|line| line.select(selector!("v")).next().is_none())
+                    .map(|line| {
+                        let mut text = line.text().collect::<String>();
+                        text.truncate(text.trim_end().len());
+                        text
+                    })
+                    .filter(|line| !line.is_empty())
                     .collect::<Vec<_>>()
             })
             .filter(|stanza| !stanza.is_empty())
@@ -213,6 +223,23 @@ mod tests {
         assert_eq!(part.title.as_deref(), Some("Название"));
         assert_eq!(part.text, [["Строка один"], ["Вторая"]]);
         assert!(part.next_exists);
+    }
+
+    #[test]
+    fn skips_verse_wrappers_and_trims_trailing_whitespace() {
+        let part = PoemPart::parse(
+            "<div id='text'><div id='pmt1'><z><v><v>Первая\n</v>\n\
+             <v>Вторая <i>строка</i>&nbsp;</v></v></z></div></div>",
+        );
+        assert_eq!(part.text, [["Первая", "Вторая строка"]]);
+    }
+
+    #[test]
+    fn keeps_internal_line_breaks_for_diagnostics() {
+        let part = PoemPart::parse(
+            "<div id='text'><div id='pmt1'><z><v>Первая\nВторая\n</v></z></div></div>",
+        );
+        assert_eq!(part.text, [["Первая\nВторая"]]);
     }
 
     #[test]
