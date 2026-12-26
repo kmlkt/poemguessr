@@ -161,38 +161,3 @@ fn rejects_duplicate_ids() {
     db.authors[1].poems[0].id = db.authors[0].poems[0].id;
     assert!(Game::new(db, config()).is_err());
 }
-
-#[test]
-fn source_is_on_first_displayed_page_only_after_answer() {
-    let mut p = poem(&[4, 4]);
-    p.urls.push("https://example.org/b".into());
-    p.stanzas[1].page = 1;
-    let render = |answer| {
-        crate::ui::page(
-            Problem {
-                answer: "A",
-                choices: ["A", "B", "C", "D"],
-                poem: &p,
-                excerpt: 5..8,
-            },
-            answer,
-        )
-        .into_string()
-    };
-    let question = render(None);
-    assert!(!question.contains("example.org"));
-    assert!(!question.contains("Ещё стих"));
-    assert_eq!(question.matches("bg-choice").count(), 4);
-
-    let correct = render(Some("A"));
-    assert!(correct.contains("https://example.org/b#:~:text=line%201"));
-    assert!(correct.contains("Ещё стих"));
-    assert_eq!(correct.matches("bg-correct").count(), 1);
-    assert!(!correct.contains("bg-wrong"));
-
-    let wrong = render(Some("B"));
-    assert_eq!(wrong.matches("bg-wrong").count(), 1);
-    assert_eq!(wrong.matches("bg-correct").count(), 1);
-    assert_eq!(wrong.matches("bg-choice").count(), 2);
-    assert_eq!(wrong.matches(" disabled ").count(), 4);
-}

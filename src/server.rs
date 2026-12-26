@@ -3,7 +3,7 @@ use axum::{
     Form, Router,
     extract::{Path, State},
     http::{
-        StatusCode, Uri,
+        StatusCode,
         header::{CACHE_CONTROL, CONTENT_TYPE},
     },
     response::Redirect,
@@ -37,16 +37,11 @@ pub async fn run_server(host: &str, game: Game) -> AppResult<()> {
         )
         .route(
             "/style.css",
-            get(async |uri: Uri| {
-                let cache = if uri.query() == Some(ui::CSS_QUERY.as_str()) {
-                    CACHE_ONE_YEAR
-                } else {
-                    "no-cache"
-                };
+            get(async || {
                 (
                     [
                         (CONTENT_TYPE, "text/css; charset=utf-8"),
-                        (CACHE_CONTROL, cache),
+                        (CACHE_CONTROL, CACHE_ONE_YEAR),
                     ],
                     ui::CSS.as_str(),
                 )

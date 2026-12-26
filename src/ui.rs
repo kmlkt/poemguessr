@@ -53,7 +53,7 @@ pub fn page(q: Problem<'_>, answer: Option<&str>) -> Markup {
                 link rel="stylesheet" href={"/style.css?" (CSS_QUERY.as_str())};
             }
             body class="bg-paper text-ink text-[24px] leading-[29px] [overflow-wrap:anywhere]" {
-                main class="mx-auto flex min-h-dvh max-w-[480px] flex-col gap-[5px] px-5 pt-3" {
+                main class="mx-auto flex h-dvh max-w-[480px] flex-col px-5 pt-3" {
                     (excerpt(&q, answer.is_some()))
                     (choices(&q, answer))
                 }
@@ -67,7 +67,7 @@ fn excerpt(q: &Problem<'_>, answered: bool) -> Markup {
     let start = q.excerpt.start;
     let first = poem.stanzas.partition_point(|s| s.lines.end <= start);
     html! {
-        article {
+        article class="min-h-[3lh] overflow-y-auto" {
             div class="flex flex-col gap-2" {
                 @for s in poem.stanzas[first..].iter().take_while(|s| s.lines.start < q.excerpt.end) {
                     @let lines = start.max(s.lines.start)..q.excerpt.end.min(s.lines.end);
@@ -106,7 +106,7 @@ fn source(q: &Problem<'_>, first: usize) -> Markup {
 fn choices(q: &Problem<'_>, answer: Option<&str>) -> Markup {
     const CONTROL: &str = "flex w-full min-h-[40px] items-center justify-center rounded-[10px] px-2 pb-px text-center";
     html! {
-        form method="post" aria-label="Угадайте автора стихотворения" class="mt-auto flex flex-col gap-3 sticky bottom-0 pb-7 bg-paper" {
+        form method="post" aria-label="Угадайте автора стихотворения" class="mt-auto flex shrink-0 flex-col gap-3 pb-7" {
             @for author in q.choices {
                 @let selected = answer == Some(author);
                 @let correct = answer.is_some() && author == q.answer;
@@ -129,5 +129,61 @@ fn choices(q: &Problem<'_>, answer: Option<&str>) -> Markup {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use poemguessr::poem_database::{Poem, Stanza};
+
+    #[test]
+    fn source_is_on_first_displayed_page_only_after_answer() {
+        let poem = Poem {
+            urls: vec![
+                "https://example.org/a".into(),
+                "https://example.org/b".into(),
+            ],
+            lines: (0..4).chain(0..4).map(|i| format!("line {i}")).collect(),
+            stanzas: vec![
+                Stanza {
+                    lines: 0..4,
+                    page: 0,
+                },
+                Stanza {
+                    lines: 4..8,
+                    page: 1,
+                },
+            ],
+            ..Default::default()
+        };
+        let render = |answer| {
+            page(
+                Problem {
+                    answer: "A",
+                    choices: ["A", "B", "C", "D"],
+                    poem: &poem,
+                    excerpt: 5..8,
+                },
+                answer,
+            )
+            .into_string()
+        };
+        let question = render(None);
+        assert!(!question.contains("example.org"));
+        assert!(!question.contains("Ещё стих"));
+        assert_eq!(question.matches("bg-choice").count(), 4);
+
+        let correct = render(Some("A"));
+        assert!(correct.contains("https://example.org/b#:~:text=line%201"));
+        assert!(correct.contains("Ещё стих"));
+        assert_eq!(correct.matches("bg-correct").count(), 1);
+        assert!(!correct.contains("bg-wrong"));
+
+        let wrong = render(Some("B"));
+        assert_eq!(wrong.matches("bg-wrong").count(), 1);
+        assert_eq!(wrong.matches("bg-correct").count(), 1);
+        assert_eq!(wrong.matches("bg-choice").count(), 2);
+        assert_eq!(wrong.matches(" disabled ").count(), 4);
     }
 }
